@@ -17,6 +17,9 @@ export class AuthResponse {
   @ApiProperty({ example: [UserRole.STUDENT], description: 'User roles', enum: UserRole, isArray: true })
   roles: UserRole[];
 
+  @ApiProperty({ example: false, description: 'Whether two factor authentication is enabled' })
+  twoFactorEnabled: boolean;
+
   @ApiProperty({ example: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...', description: 'JWT token (expires in 1h)' })
   token: string;
 }

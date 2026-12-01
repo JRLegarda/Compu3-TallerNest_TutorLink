@@ -30,7 +30,7 @@ export class UserController {
   @ApiOperation({ summary: 'Log in', description: 'Returns a new JWT for a registered user' })
   @ApiCreatedResponse({ description: 'Login successful', type: AuthResponse })
   @ApiBadRequestResponse({ description: 'Invalid request body' })
-  @ApiUnauthorizedResponse({ description: 'Email or password incorrect' })
+  @ApiUnauthorizedResponse({ description: 'Email or password incorrect, user inactive, or two factor code missing/invalid' })
   login(@Body() loginDto: Login) {
     return this.userService.login(loginDto);
   }
