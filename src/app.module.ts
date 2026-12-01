@@ -22,7 +22,6 @@ import { SeedModule } from './seed/seed.module.js';
       synchronize: process.env.DB_SYNCHRONIZE === 'true', // Solo en desarrollo, no usar en producción
       migrationsRun: process.env.DB_MIGRATIONS_RUN === 'true',
       migrations: [import.meta.dirname + '/migrations/*.js'],
-
     }),
     UserModule,
     SubjectModule,
