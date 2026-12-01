@@ -2,8 +2,15 @@
 
 Backend del taller de Computación en Internet III (NestJS + PostgreSQL). TutorLink es un marketplace de tutorías universitarias: un estudiante busca un tutor por materia, universidad y tarifa, reserva una sesión y, si quiere, deja una reseña cuando la sesión terminó.
 
-**Equipo:** Miguel Pérez, Johan Suarez, Juan Sebastián Rodríguez Legarda
-**Entrega del taller:** 13 de octubre de 2026
+## Integrantes
+
+| Nombre | GitHub |
+|---|---|
+| Miguel Pérez Ojeda | [@miguelperezdev](https://github.com/miguelperezdev) |
+| Johan Stiven Suárez Perdomo | commits como `Jo-Ssua` |
+| Juan Sebastián Rodríguez Legarda | [@JRLegarda](https://github.com/JRLegarda) |
+
+**Frontend:** [Compu3-TallerNext_TutorLink](https://github.com/miguelperezdev/Compu3-TallerNext_TutorLink) · desplegado en `https://compu3-tallernext-tutorlink.onrender.com`
 
 La API escucha en el puerto **9000** con el prefijo global `tutorlink`. En local, Swagger está en **`http://localhost:9000/docs`**.
 
@@ -59,7 +66,7 @@ Proveer una API REST autenticada con roles que gestione usuarios, materias, perf
 
 ### Funcionalidades principales
 
-- Registro, login, logout con revocación de JWT, perfil propio, listado admin, cambio de roles, desactivación lógica.
+- Registro, login, logout con revocación de JWT, **verificación en dos pasos (2FA/TOTP)**, perfil propio, listado admin, cambio de roles, desactivación y reactivación.
 - Catálogo de materias con unicidad compuesta y búsqueda insensible a mayúsculas.
 - Perfiles de tutor con tarifa, universidad, materias y verificación admin, más filtros de marketplace.
 - Reservas con estados `PENDING → CONFIRMED → COMPLETED` y `CANCELLED`, validación de fechas futuras, tutor activo, materia dictada y sin solape activo.
@@ -85,7 +92,7 @@ Proveer una API REST autenticada con roles que gestione usuarios, materias, perf
 | `class-validator` + `class-transformer` + `ValidationPipe` global | `main.ts:9-16` | Validación de entrada: DTOs con `@IsString/@IsUUID/@Min/@Max/@IsEnum`, `whitelist+forbidNonWhitelisted` y `transform+enableImplicitConversion` para query strings. |
 | Passport + `passport-jwt` + `@nestjs/jwt` | `user.module.ts`, `jwt.strategy.ts` | Autenticación: `PassportModule(defaultStrategy:'jwt')`, `JwtModule.registerAsync` con `JWT_SECRET` y expiración `1h`, estrategia que valida contra DB. |
 | `bcrypt` 6 | `user.service.ts:82` | Hash de contraseñas con 10 salt rounds (`hashSync`) y comparación en login (`compareSync`). |
-| Vitest 4 + `@vitest/coverage-v8` + Supertest | `vitest.config.ts`, `vitest.config.e2e.ts` | 92 unitarias (sin DB) y 4 archivos e2e (con Postgres). Umbral de cobertura 80 % en líneas/funciones/branches/statements. |
+| Vitest 4 + `@vitest/coverage-v8` + Supertest | `vitest.config.ts`, `vitest.config.e2e.ts` | 102 unitarias (sin DB) y 5 archivos e2e (con Postgres). Umbral de cobertura 80 % en líneas/funciones/branches/statements. |
 | `oxlint`, `prettier` | `npm run lint`, `.prettierrc` | Análisis estático (`oxlint src/ test/`) y formato. El CI falla si el lint falla. |
 | Docker + docker-compose | `Dockerfile`, `docker-compose.yml` | `db` (Postgres 14.3 + volumen `pgdata` + healthcheck) y `api` (build multi-etapa, `DB_HOST=db` dentro de la red). |
 | GitHub Actions, Render | `.github/workflows/tests.yml` | Jobs `unit` (build+lint+cov), `e2e` (Postgres de servicio), `deploy` (hook de Render solo en push a `main` si ambos pasan). |
@@ -210,7 +217,7 @@ Responde `{ "message": "SEED EXECUTED", "admin", "subjects", "students", "tutors
 | `npm test` / `npm run test:cov` | Unitarias / unitarias con cobertura (umbral 80 %) |
 | `npm run test:e2e` | Integración (requiere Postgres y `RUN_E2E=true`) |
 | `npm run lint` | `oxlint src/ test/` |
-| `npm run typeorm -- migration:* -d src/data-source.ts` | CLI de migraciones (sin archivos de migración presentes) |
+| `npm run typeorm -- migration:* -d src/data-source.ts` | CLI de migraciones (migraciones en `src/migrations/`) |
 
 ## 5. Funcionamiento general
 
@@ -310,8 +317,11 @@ Prefijo global `/tutorlink`. Públicas: `POST /user/signup`, `POST /user/auth`, 
 
 | Método | Ruta | Descripción | Body / Params | Permiso | Respuesta | Códigos |
 |---|---|---|---|---|---|---|
-| POST | `/tutorlink/user/signup` | Crea estudiante + JWT | `{email, password 8-16, fullName}` | Pública | `AuthResponse {id,email,fullName,isActive,roles,token}` | 201/400/409 |
-| POST | `/tutorlink/user/auth` | Login + JWT | `{email, password}` | Pública | `AuthResponse` | 201/400/401 |
+| POST | `/tutorlink/user/signup` | Crea estudiante + JWT | `{email, password 8-16, fullName}` | Pública | `AuthResponse {id,email,fullName,isActive,roles,twoFactorEnabled,token}` | 201/400/409 |
+| POST | `/tutorlink/user/auth` | Login + JWT | `{email, password, twoFactorCode?}` | Pública | `AuthResponse` | 201/400/401 |
+| POST | `/tutorlink/user/2fa/setup` | Genera secreto y QR (aún no activa 2FA) | — | Auth | `{secret, otpauthUrl, qrCode}` | 200/400/401 |
+| POST | `/tutorlink/user/2fa/enable` | Activa 2FA confirmando un código | `{code: 6 dígitos}` | Auth | `{twoFactorEnabled: true}` | 200/400/401 |
+| POST | `/tutorlink/user/2fa/disable` | Desactiva 2FA y borra el secreto | `{code: 6 dígitos}` | Auth | `{twoFactorEnabled: false}` | 200/400/401 |
 | GET | `/tutorlink/user/me` | Mi perfil | — | Auth | `User` | 200/401 |
 | POST | `/tutorlink/user/logout` | Invalida JWT (`tokenVersion++`) | — | Auth | `{message}` | 200/401/404 |
 | GET | `/tutorlink/user?limit&skip` | Lista | `PaginationDto` | ADMIN | `User[]` | 200/400/401/403 |
@@ -366,7 +376,7 @@ La colección `postman/TutorLink.postman_collection.json` cubre estos endpoints 
 
 ## 9. Modelo de datos y persistencia
 
-Tecnología: PostgreSQL 14.3 con TypeORM. PKs UUID (`@PrimaryGeneratedColumn('uuid')`). Estrategia: `synchronize` por env en desarrollo (crea/altera al arrancar); configuración de migraciones presente pero sin archivos (ver sección 15). Borrado lógico solo en `user` (`isActive`); el resto usa borrado físico con `CASCADE` selectivo.
+Tecnología: PostgreSQL 14.3 con TypeORM. PKs UUID (`@PrimaryGeneratedColumn('uuid')`). Estrategia: migraciones versionadas en `src/migrations/` (`npm run m:run`, o `DB_MIGRATIONS_RUN=true` al arrancar); `DB_SYNCHRONIZE` solo es una opción para desarrollo. Borrado lógico solo en `user` (`isActive`); el resto usa borrado físico con `CASCADE` selectivo.
 
 ```mermaid
 erDiagram
@@ -382,7 +392,7 @@ erDiagram
 
 | Tabla (entidad) | Campos relevantes | Relaciones / restricciones |
 |---|---|---|
-| `user` (`User`) | `id` UUID PK, `email text unique`, `password text select:false`, `fullName`, `isActive bool default true`, `tokenVersion int default 0 select:false`, `roles text[] default [student]` | Hook normaliza email. Sin FKs entrantes con cascade hacia user salvo las salientes descritas abajo. |
+| `user` (`User`) | `id` UUID PK, `email text unique`, `password text select:false`, `fullName`, `twoFactorEnabled bool default false select:false`, `twoFactorSecret text null select:false`, `isActive bool default true`, `tokenVersion int default 0 select:false`, `roles text[] default [student]` | Hook normaliza email. Sin FKs entrantes con cascade hacia user salvo las salientes descritas abajo. |
 | `subject` (`Subject`) | `id` UUID PK, `name/university/semester text` | `@Unique(name,university,semester)` + `trim()` en hooks. |
 | `tutor_profile` (`TutorProfile`) | `id` UUID PK, `bio/academicHistory text`, `hourlyRate int`, `university text`, `isVerified bool default false` | `OneToOne(User) CASCADE + JoinColumn` (dueña; borra perfil si se borra user; unicidad 1:1 por código, no por constraint) ; `M2M(Subject) eager` con puente `tutor_profile_subjects`. |
 | `booking` (`Booking`) | `id` UUID PK, `startAt/endAt timestamptz`, `status enum default PENDING` | `M2O(User) CASCADE eager` (borra reservas si se borra el estudiante), `M2O(TutorProfile) CASCADE eager`, `M2O(Subject) eager` sin cascade (FK restringe borrar materias con historial). |
@@ -402,7 +412,18 @@ Implementado y verificado en código:
 - **CORS abierto** (`enableCors()` sin opciones): correcto para taller con frontend separado; en producción debería restringirse a orígenes conocidos.
 - **Seed con llave.** `?key === SEED_KEY`, y si la variable no existe nadie entra. Débil frente a logs de URL, aceptable para demo (ver mejoras).
 
-No verificado / no existe: no hay rate limiting, ni refresh tokens, ni blacklist en Redis, ni 2FA, ni auditoría, ni interceptors/middlewares globales, ni sanitización HTML dedicada más allá de `trim()` y validadores. No se afirma que la app sea "segura" en general: lo documentado arriba es lo que el código hace.
+### Verificación en dos pasos (2FA)
+
+Segundo factor por **TOTP** (RFC 6238, librería `otplib`), compatible con Google Authenticator y Microsoft Authenticator. Es opcional por usuario, así que las cuentas del seed siguen entrando solo con contraseña.
+
+1. Con sesión iniciada, `POST /user/2fa/setup` devuelve el secreto y un QR (`qrCode`, data URL).
+2. Se escanea con la app y se confirma con `POST /user/2fa/enable {"code":"123456"}`.
+3. Desde ahí `POST /user/auth` exige `twoFactorCode`: sin él responde `401 Two factor code required`; si es incorrecto, `401 Invalid two factor code`. La contraseña se valida primero, de modo que no se revela qué cuentas tienen 2FA.
+4. `POST /user/2fa/disable {"code":"123456"}` lo apaga y borra el secreto.
+
+El secreto tiene `select:false` y solo se entrega en `setup`. Se tolera un desfase de reloj de ±30 s. Limitaciones: el secreto se guarda sin cifrar en la base, no hay códigos de recuperación (si se pierde el teléfono, hay que desactivarlo desde la base) y un código vigente puede reutilizarse dentro de su ventana.
+
+No verificado / no existe: no hay rate limiting, ni refresh tokens, ni blacklist en Redis, ni auditoría, ni interceptors/middlewares globales, ni sanitización HTML dedicada más allá de `trim()` y validadores. No se afirma que la app sea "segura" en general: lo documentado arriba es lo que el código hace.
 
 ## 11. Manejo de errores
 
@@ -418,10 +439,10 @@ Swagger declara estos códigos por endpoint con `@Api*Response`.
 
 ## 12. Pruebas
 
-Ejecutadas localmente el 13/10/2026 (comando `npm run test:cov`):
+Ejecutadas localmente el 01/12/2026 (comando `npm run test:cov`):
 
-- **Unitarias (Vitest, sin DB):** `Test Files 15 passed (15)`, `Tests 93 passed (93)`. Cobertura v8: `Statements 85.77 %`, `Branches 88.37 %`, `Functions 83.33 %`, `Lines 86.23 %`. Umbral exigido en `vitest.config.ts:17-22`: 80 % en los cuatro → **pasa**. Lo no cubierto son mayoritariamente DTOs/entidades/interfaces (decoradores sin lógica) y `data-source.ts`/`get-user.decorator.ts`, no lógica de negocio (`user.service`, `booking.service`, `tutor.service`, `review.service`, `subject.service` y todos los controllers al 97–100 %).
-- **Integración (Supertest + Postgres, `vitest.config.e2e.ts`):** 4 archivos (`app`, `user-subject`, `tutor-booking`, `marketplace-rules`). Requieren DB y `RUN_E2E=true` (`RUN_E2E=true npm run test:e2e`); se saltan solas sin esa variable. Cubren seed, usuarios, materias, tutores, reservas, reglas de horario/rechazos por rol y reseña solo en `COMPLETED` propia. Se ejecutaron con PostgreSQL y migraciones: 38 pruebas pasan.
+- **Unitarias (Vitest, sin DB):** `Test Files 17 passed (17)`, `Tests 102 passed (102)`. Cobertura v8: `Statements 86.34 %`, `Branches 89.69 %`, `Functions 83.47 %`, `Lines 86.73 %`. Umbral exigido en `vitest.config.ts`: 80 % en los cuatro → **pasa**.
+- **Integración (Supertest + Postgres, `vitest.config.e2e.ts`):** 5 archivos (`app`, `user-subject`, `tutor-booking`, `marketplace-rules`, `two-factor`), 42 pruebas aprobadas sobre una base vacía con las migraciones aplicadas. Requieren DB y `RUN_E2E=true` (`RUN_E2E=true npm run test:e2e`); se saltan solas sin esa variable. Cubren seed, usuarios, materias, tutores, reservas, reglas de horario y rechazos por rol, reseñas y el flujo completo de 2FA.
 - **CI (`.github/workflows/tests.yml`):** job `unit` (`npm ci` → `build` → `lint` → `test:cov`, sube `coverage/`), job `e2e` (Postgres 14.3 de servicio, `npm run m:run` y `DB_SYNCHRONIZE=false`), job `deploy` (hook de Render solo en push a `main` si ambos pasan).
 
 | Qué | Comando |
@@ -485,11 +506,11 @@ Plataforma verificada: Render con el `Dockerfile` del repo (verificado): etapa `
 15. **¿Cómo se evita el doble-booking?** Condición `startAt<:end AND endAt>:start` en activos + re-chequeo en `confirm` excluyendo el propio id.
 16. **¿Por qué no hay `PATCH /booking/:id` genérico?** Para impedir saltos de estado o cambio de fechas; las transiciones son endpoints dedicados.
 17. **¿Cómo se calcula el promedio?** `SELECT AVG` en SQL en paralelo con el listado, `Number()` porque llega string, `0` si vacío.
-18. **¿Qué cubren las pruebas?** Unitarias por service/controller con mocks (92/15, >80 %); e2e con DB para flujos y rechazos; CI los exige para desplegar.
+18. **¿Qué cubren las pruebas?** Unitarias por service/controller con mocks (102/17, >80 %); e2e con DB para flujos y rechazos; CI los exige para desplegar.
 
 ### E. Preguntas difíciles (con postura honesta)
 
-1. **¿`synchronize:true` en prod no es peligroso?** Sí. Hoy se controla por env y sirve en dev/taller; lo correcto es migraciones versionadas (la config existe, faltan los archivos).
+1. **¿`synchronize:true` en prod no es peligroso?** Sí. Por eso el esquema se maneja con migraciones versionadas (`src/migrations/`) y `synchronize` queda desactivado en producción.
 2. **¿`GET /seed` destructivo no es un riesgo?** Sí. Aceptable en demo por la llave y porque sin `SEED_KEY` nadie entra; en prod debería ser `POST` solo admin, con confirmación y backup.
 3. **¿La unicidad reseña–booking es segura sin constraint?** No del todo: el check `findOne` + `409` evita duplicados secuenciales, pero dos requests concurrentes podrían colarse. Mejora: `@Unique(['booking'])` en DB.
 4. **¿Falta unique en `TutorProfile.user`?** El 1:1 se garantiza por código (`findOne by user.id` en upsert), pero sin constraint concurrente podría duplicar. Mejora: columna `user` única.
@@ -528,7 +549,7 @@ Credenciales del seed: `tutor1@example.com`, `tutor2@example.com`, `ana@example.
 
 Confirmado en código (no son supuestos):
 
-- Sin `src/migrations/`: la app depende de `synchronize` en dev. Impacto alto: riesgo de pérdida o deriva de esquema. Mejora: generar y versionar migraciones, `synchronize=false` siempre.
+- 2FA sin códigos de recuperación, con el secreto sin cifrar en la base y sin protección contra reutilizar un código vigente. Mejora: códigos de respaldo, cifrado del secreto y registro del último período usado.
 - Unicidad 1:1 sin constraint en `Review.booking` y `TutorProfile.user`: funciona secuencialmente, frágil en concurrencia. Mejora: `@Unique`/`@OneToOne unique` + manejo `409`.
 - `bcrypt` síncrono + política de password corta (8–16) + sin rate limiting ni refresh rotation. Mejora: async, política OWASP, throttle de `auth`, refresh con rotación.
 - `GET /seed` destructivo con llave en query (queda en logs) y `CORS` abierto. Mejora: `POST` solo admin, llave en header, CORS por orígenes.
