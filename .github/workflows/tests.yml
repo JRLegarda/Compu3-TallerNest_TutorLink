@@ -47,7 +47,8 @@ jobs:
           --health-retries 10
     env:
       RUN_E2E: true
-      DB_SYNCHRONIZE: true
+      DB_SYNCHRONIZE: false
+      DB_MIGRATIONS_RUN: false
       DB_HOST: localhost
       DB_PORT: 5432
       DB_NAME: tutorlink
@@ -66,6 +67,8 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - name: Run database migrations
+        run: npm run m:run
       - name: Integration tests
         run: npm run test:e2e
 

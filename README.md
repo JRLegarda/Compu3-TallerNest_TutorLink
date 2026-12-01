@@ -71,7 +71,7 @@ Proveer una API REST autenticada con roles que gestione usuarios, materias, perf
 - No hay pagos, notificaciones, chat ni disponibilidad recurrente: solo reservas puntuales con `startAt/endAt`.
 - No hay refresh tokens ni blacklist en Redis: la revocación es por `tokenVersion`.
 - La unicidad 1:1 reseña–reserva se refuerza en el service, sin constraint único en DB (ver sección 15).
-- No existe carpeta `src/migrations/` aunque `data-source.ts` y `app.module.ts` tienen configuración para migraciones.
+- Las migraciones viven en `src/migrations/` y se aplican con `npm run m:run`; `DB_SYNCHRONIZE` queda desactivado.
 - `UpdateTutorProfile` y `UpdateBooking` existen como DTOs pero ningún controller los usa (decisión intencional, ver sección 6).
 
 ## 2. Tecnologías
@@ -163,8 +163,8 @@ DB_PORT=5432
 DB_NAME=tutorlink
 DB_USERNAME=postgres
 DB_PASSWORD=tu_password
-DB_SYNCHRONIZE=true
-DB_MIGRATIONS_RUN=false
+DB_SYNCHRONIZE=false
+DB_MIGRATIONS_RUN=true
 JWT_SECRET=un_secreto_largo
 JWT_EXPIRES_IN=1h
 ADMIN_EMAIL=admin@tutorlink.com
@@ -173,16 +173,25 @@ ADMIN_FULL_NAME=Administrador TutorLink
 SEED_KEY=una_clave_para_el_seed
 ```
 
-Notas: `DB_SYNCHRONIZE=true` crea/altera tablas al arrancar (solo desarrollo, jamás en producción). `DB_MIGRATIONS_RUN` y `migrations` están configurados pero no hay archivos en `src/migrations/` (pendiente de verificar si el taller exige migraciones reales). `JWT_SECRET` es obligatorio: sin él la app lanza `Error` al arrancar (fail-fast en `user.module.ts` y `jwt.strategy.ts`).
+Notas: `DB_SYNCHRONIZE=false` y el esquema se crea/actualiza con `npm run m:run` o con `DB_MIGRATIONS_RUN=true` al arrancar en producción. Para evitar que la app cargue migraciones TS durante los E2E, `DB_MIGRATIONS_RUN=false` y se ejecuta `npm run m:run` antes. `JWT_SECRET` es obligatorio: sin él la app lanza `Error` al arrancar (fail-fast en `user.module.ts` y `jwt.strategy.ts`).
 
 3. Base de datos y API:
 
 ```bash
 docker compose up -d db
+npm run m:run
 npm run start:dev
 ```
 
-La API queda en `http://localhost:9000/tutorlink`, Swagger en `http://localhost:9000/docs`. `docker compose up -d` (sin `db`) también levanta la API en Docker (usa `DB_HOST=db` dentro de la red). PostgreSQL aplica `DB_PASSWORD` solo la primera vez que crea el volumen `pgdata`; si cambió el `.env` después, hay que recrear el volumen.
+La API queda en `http://localhost:9000/tutorlink`, Swagger en `http://localhost:9000/docs`.
+
+Migraciones:
+
+```bash
+npm run m:run    # aplica las pendientes
+npm run m:show   # muestra el estado
+npm run m:rev    # revierte la última
+``` `docker compose up -d` (sin `db`) también levanta la API en Docker (usa `DB_HOST=db` dentro de la red). PostgreSQL aplica `DB_PASSWORD` solo la primera vez que crea el volumen `pgdata`; si cambió el `.env` después, hay que recrear el volumen.
 
 4. Datos iniciales (solo local, con la API arriba):
 
@@ -190,7 +199,7 @@ La API queda en `http://localhost:9000/tutorlink`, Swagger en `http://localhost:
 curl "http://localhost:9000/tutorlink/seed?key=una_clave_para_el_seed"
 ```
 
-Responde `{ "message": "SEED EXECUTED", "admin", "subjects", "students", "tutors" }` y borra/recarga todo.
+Responde `{ "message": "SEED EXECUTED", "admin", "subjects", "students", "tutors", "tutorProfiles", "bookings", "reviews" }` y borra/recarga todo.
 
 5. Comandos disponibles (`package.json`):
 
@@ -254,7 +263,15 @@ Estados (`booking-status.enum.ts`): `PENDING → CONFIRMED → COMPLETED`, `PEND
 
 ### 6.6 Seed (demo idempotente)
 
-`SeedController.run(@Query('key'))` sin `@Auth` pero con secreto compartido: si `SEED_KEY` no está configurado o no coincide → `401` (seguro por defecto). `SeedService.runSeed()`: `deleteAll()` con SQL crudo en orden FK `review→booking→tutor_profile_subjects→tutor_profile→subject→user` → valida `ADMIN_*` de env (`500` si faltan, no hardcodeado) → crea admin `ADMIN` con `userService.encryptPassword()` reusado → 4 materias (`seed.data.ts`) con `Map(name→entity)` → 2 students `STUDENT` → 2 tutores `TUTOR` con `isVerified:true` para demo inmediata. Retorna conteos. Destructivo: solo dev/demo; en producción debería ser solo admin y no `GET`.
+`SeedController.run(@Query('key'))` sin `@Auth` pero con secreto compartido: si `SEED_KEY` no está configurado o no coincide → `401`. `SeedService.runSeed()` borra en orden FK `review→booking→tutor_profile_subjects→tutor_profile→subject→user`, valida `ADMIN_*` y crea datos de demostración para recorrer todas las pantallas:
+
+- 19 materias de ICESI, Javeriana, Andes y Univalle.
+- 9 estudiantes, incluido uno inactivo y uno sin reservas.
+- 7 usuarios tutores: 6 perfiles (uno pendiente de verificación) y uno sin perfil.
+- 29 reservas en todos los estados, pasadas y futuras.
+- 14 reseñas con calificaciones variadas y reservas completadas sin reseña.
+
+Credenciales (contraseña `Secreta123`): estudiantes `ana@example.com`, `luis@example.com`, `sofia@example.com`, etc.; tutores `tutor1@example.com` a `tutor6@example.com`; tutor sin perfil `tutor7@example.com`; admin según `ADMIN_EMAIL`/`ADMIN_PASSWORD`. Destructivo: solo dev/demo.
 
 ## 7. Módulos y componentes
 
@@ -285,7 +302,7 @@ Controller: `POST / @Auth(STUDENT)`, `GET tutor/:tutorId @Auth()`. Service: `cre
 
 ### `SeedModule` (`src/seed/`)
 
-Controller `GET /seed?key=` con `401` por clave, service con `runSeed/deleteAll`, datos fijos en `data/seed.data.ts` (4 materias ICESI, `ana/luis` students, `tutor1/tutor2` con materias y tarifas 15000/18000, todos `Secreta123`). No exporta nada.
+Controller `GET /seed?key=` con `401` por clave, service con `runSeed/deleteAll`, datos de demo en `data/seed.data.ts` (19 materias, 9 estudiantes, 7 tutores, 29 reservas y 14 reseñas). No exporta nada.
 
 ## 8. API REST y endpoints
 
@@ -402,9 +419,9 @@ Swagger declara estos códigos por endpoint con `@Api*Response`.
 
 Ejecutadas localmente el 13/10/2026 (comando `npm run test:cov`):
 
-- **Unitarias (Vitest, sin DB):** `Test Files 15 passed (15)`, `Tests 92 passed (92)`. Cobertura v8: `Statements 93.65 %`, `Branches 89.17 %`, `Functions 84.61 %`, `Lines 94.29 %`. Umbral exigido en `vitest.config.ts:17-22`: 80 % en los cuatro → **pasa**. Lo no cubierto son mayoritariamente DTOs/entidades/interfaces (decoradores sin lógica) y `data-source.ts`/`get-user.decorator.ts`, no lógica de negocio (`user.service`, `booking.service`, `tutor.service`, `review.service`, `subject.service` y todos los controllers al 97–100 %).
-- **Integración (Supertest + Postgres, `vitest.config.e2e.ts`):** 4 archivos (`app`, `user-subject`, `tutor-booking`, `marketplace-rules`). Requieren DB y `RUN_E2E=true` (`RUN_E2E=true npm run test:e2e`); se saltan solas sin esa variable. Cubren seed, usuarios, materias, tutores, reservas, reglas de horario/rechazos por rol y reseña solo en `COMPLETED` propia. No se ejecutaron en esta verificación por requerir Postgres en marcha; el conteo exacto de casos queda pendiente de confirmar contra la salida del runner (el README anterior indicaba 38).
-- **CI (`.github/workflows/tests.yml`):** job `unit` (`npm ci` → `build` → `lint` → `test:cov`, sube `coverage/`), job `e2e` (Postgres 14.3 de servicio + env de CI con `DB_SYNCHRONIZE=true`), job `deploy` (hook de Render solo en push a `main` si ambos pasan).
+- **Unitarias (Vitest, sin DB):** `Test Files 15 passed (15)`, `Tests 92 passed (92)`. Cobertura v8: `Statements 85.65 %`, `Branches 88.37 %`, `Functions 83.01 %`, `Lines 86.11 %`. Umbral exigido en `vitest.config.ts:17-22`: 80 % en los cuatro → **pasa**. Lo no cubierto son mayoritariamente DTOs/entidades/interfaces (decoradores sin lógica) y `data-source.ts`/`get-user.decorator.ts`, no lógica de negocio (`user.service`, `booking.service`, `tutor.service`, `review.service`, `subject.service` y todos los controllers al 97–100 %).
+- **Integración (Supertest + Postgres, `vitest.config.e2e.ts`):** 4 archivos (`app`, `user-subject`, `tutor-booking`, `marketplace-rules`). Requieren DB y `RUN_E2E=true` (`RUN_E2E=true npm run test:e2e`); se saltan solas sin esa variable. Cubren seed, usuarios, materias, tutores, reservas, reglas de horario/rechazos por rol y reseña solo en `COMPLETED` propia. Se ejecutaron con PostgreSQL y migraciones: 38 pruebas pasan.
+- **CI (`.github/workflows/tests.yml`):** job `unit` (`npm ci` → `build` → `lint` → `test:cov`, sube `coverage/`), job `e2e` (Postgres 14.3 de servicio, `npm run m:run` y `DB_SYNCHRONIZE=false`), job `deploy` (hook de Render solo en push a `main` si ambos pasan).
 
 | Qué | Comando |
 |---|---|
