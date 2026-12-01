@@ -21,7 +21,9 @@ describe.skipIf(!enabled)('Marketplace rules (e2e)', () => {
   let bookingId = '';
 
   const hoursFromNow = (hours: number) => {
-    const start = new Date(Date.now() + hours * 3600 * 1000);
+    // El seed ya ocupa horarios de tutor1 en los próximos días: se reserva un mes más adelante
+    // para que el resultado no dependa de la hora a la que se ejecuten las pruebas.
+    const start = new Date(Date.now() + (30 * 24 + hours) * 3600 * 1000);
     return {
       startAt: start.toISOString(),
       endAt: new Date(start.getTime() + 3600 * 1000).toISOString(),

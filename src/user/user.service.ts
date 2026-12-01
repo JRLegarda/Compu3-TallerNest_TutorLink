@@ -18,6 +18,7 @@ import { UpdateRoles } from './dto/update-roles.dto.js';
 import { JwtPayload } from './interfaces/jwt.interface.js';
 import { PaginationDto } from '../common/dto/pagination.dto.js';
 import { UserRole } from './enums/user-role.enum.js';
+import { TwoFactorService } from './two-factor/two-factor.service.js';
 
 @Injectable()
 export class UserService {
@@ -27,6 +28,7 @@ export class UserService {
     @InjectRepository(User)
     private readonly userRepository: Repository<User>,
     private jwtService: JwtService,
+    private readonly twoFactorService: TwoFactorService,
   ) {}
 
   async create(registerDto: Register) {
@@ -49,7 +51,7 @@ export class UserService {
   }
 
   async login(loginDto: Login) {
-    const { email, password } = loginDto;
+    const { email, password, twoFactorCode } = loginDto;
 
     const user = await this.userRepository.findOne({
       where: { email: email.toLowerCase().trim() },
@@ -61,6 +63,8 @@ export class UserService {
         isActive: true,
         roles: true,
         tokenVersion: true,
+        twoFactorEnabled: true,
+        twoFactorSecret: true,
       },
     });
 
@@ -68,6 +72,15 @@ export class UserService {
       throw new UnauthorizedException('Email or password incorrect');
     }
     if (!user.isActive) throw new UnauthorizedException('User is not active');
+
+    // Segundo factor: solo se evalúa con la contraseña ya validada.
+    if (user.twoFactorEnabled) {
+      if (!twoFactorCode) {
+        throw new UnauthorizedException('Two factor code required');
+      }
+      const valid = await this.twoFactorService.isValidCode(user.twoFactorSecret!, twoFactorCode);
+      if (!valid) throw new UnauthorizedException('Invalid two factor code');
+    }
 
     return this.authResponse(user);
   }
@@ -130,6 +143,7 @@ export class UserService {
       fullName: user.fullName,
       isActive: user.isActive,
       roles: user.roles,
+      twoFactorEnabled: user.twoFactorEnabled ?? false,
       token: this.getJwtToken({
         id: user.id,
         email: user.email,

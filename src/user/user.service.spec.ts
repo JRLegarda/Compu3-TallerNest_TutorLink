@@ -13,11 +13,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { UserRole } from './enums/user-role.enum.js';
 import { User } from './entities/user.entity.js';
 import { UserService } from './user.service.js';
+import { TwoFactorService } from './two-factor/two-factor.service.js';
 
 describe('UserService', () => {
   let service: UserService;
   let userRepo: any;
   let jwtService: { sign: ReturnType<typeof vi.fn> };
+  let twoFactor: { isValidCode: ReturnType<typeof vi.fn> };
 
   const password = 'Secreta123';
   const activeUser = {
@@ -44,12 +46,14 @@ describe('UserService', () => {
       increment: vi.fn(),
     };
     jwtService = { sign: vi.fn(() => 'signed-token') };
+    twoFactor = { isValidCode: vi.fn() };
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         UserService,
         { provide: getRepositoryToken(User), useValue: userRepo },
         { provide: JwtService, useValue: jwtService },
+        { provide: TwoFactorService, useValue: twoFactor },
       ],
     }).setLogger({
       log: vi.fn(),
@@ -240,6 +244,41 @@ describe('UserService', () => {
       roles: [UserRole.ADMIN, UserRole.TUTOR],
     });
     expect(result.roles).toContain(UserRole.ADMIN);
+  });
+
+  describe('login with two factor authentication', () => {
+    const protectedUser = { ...activeUser, twoFactorEnabled: true, twoFactorSecret: 'SECRET' };
+    const credentials = { email: 'ana@example.com', password };
+
+    beforeEach(() => userRepo.findOne.mockResolvedValue(protectedUser));
+
+    it('asks for the code when it is missing', async () => {
+      await expect(service.login(credentials)).rejects.toThrow('Two factor code required');
+      expect(jwtService.sign).not.toHaveBeenCalled();
+    });
+
+    it('rejects a wrong code', async () => {
+      twoFactor.isValidCode.mockResolvedValue(false);
+      await expect(service.login({ ...credentials, twoFactorCode: '000000' })).rejects.toThrow(
+        'Invalid two factor code',
+      );
+      expect(jwtService.sign).not.toHaveBeenCalled();
+    });
+
+    it('returns the token with a valid code and never exposes the secret', async () => {
+      twoFactor.isValidCode.mockResolvedValue(true);
+      const result = await service.login({ ...credentials, twoFactorCode: '123456' });
+
+      expect(twoFactor.isValidCode).toHaveBeenCalledWith('SECRET', '123456');
+      expect(result).toMatchObject({ token: 'signed-token', twoFactorEnabled: true });
+      expect(result).not.toHaveProperty('twoFactorSecret');
+    });
+
+    it('does not reveal that 2FA exists when the password is wrong', async () => {
+      await expect(service.login({ ...credentials, password: 'OtraClave1' })).rejects.toThrow(
+        'Email or password incorrect',
+      );
+    });
   });
 });
 
