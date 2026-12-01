@@ -8,9 +8,11 @@ import { JwtModule } from '@nestjs/jwt';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { JwtStrategy } from './strategies/jwt.strategy.js';
 import { UserRoleGuard } from './guards/user-role.guard.js';
+import { TwoFactorController } from './two-factor/two-factor.controller.js';
+import { TwoFactorService } from './two-factor/two-factor.service.js';
 
 @Module({
-  controllers: [UserController],
+  controllers: [UserController, TwoFactorController],
   imports: [
     TypeOrmModule.forFeature([User]),
     PassportModule.register({defaultStrategy: 'jwt'}),
@@ -32,7 +34,7 @@ import { UserRoleGuard } from './guards/user-role.guard.js';
       },
     }),
   ],
-  providers: [UserService, ConfigService, JwtStrategy, UserRoleGuard],
+  providers: [UserService, TwoFactorService, ConfigService, JwtStrategy, UserRoleGuard],
   exports: [TypeOrmModule, PassportModule, JwtModule, JwtStrategy, UserRoleGuard, UserService]
 })
 export class UserModule {}

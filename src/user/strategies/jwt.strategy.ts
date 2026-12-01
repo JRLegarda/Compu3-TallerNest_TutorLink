@@ -35,6 +35,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
         isActive: true,
         roles: true,
         tokenVersion: true,
+        twoFactorEnabled: true,
       },
     });
 

@@ -28,6 +28,15 @@ export class User {
   @Column({ type: 'int', default: 0, select: false })
   tokenVersion?: number;
 
+  // select:false para no revelar quién usa 2FA en relaciones públicas (p. ej. la lista de tutores).
+  @ApiProperty({ example: false, description: 'Whether two factor authentication is enabled', required: false })
+  @Column('bool', { default: false, select: false })
+  twoFactorEnabled?: boolean;
+
+  // Secreto TOTP en Base32. Nunca sale de la API salvo en /user/2fa/setup.
+  @Column({ type: 'text', nullable: true, select: false })
+  twoFactorSecret?: string | null;
+
   // default: todo usuario nuevo es estudiante
   @ApiProperty({ example: [UserRole.STUDENT], description: 'User roles', enum: UserRole, isArray: true })
   @Column({ type: 'text', array: true, default: [UserRole.STUDENT] })

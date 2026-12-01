@@ -4451,6 +4451,685 @@
           "response": []
         }
       ]
+    },
+    {
+      "name": "2FA y reactivación",
+      "description": "Verificación en dos pasos (TOTP) y reactivación de cuentas. Usa un usuario nuevo, así no afecta a las cuentas del seed.",
+      "item": [
+        {
+          "name": "[POST] Registrar usuario para 2FA - 201",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/user/signup",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "user",
+                "signup"
+              ]
+            },
+            "description": "Registrar usuario para 2FA",
+            "body": {
+              "mode": "raw",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              },
+              "raw": "{ \"email\": \"{{twoFactorEmail}}\", \"password\": \"{{seedPassword}}\", \"fullName\": \"Usuario Dos Pasos\" }"
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('twoFactorEmail', 'dosfa' + Date.now() + '@example.com');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 201', function () { pm.response.to.have.status(201); });",
+                  "const body = pm.response.json();",
+                  "pm.collectionVariables.set('twoFactorToken', body.token);",
+                  "pm.collectionVariables.set('twoFactorUserId', body.id);"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "[POST] Configurar 2FA sin sesión - 401",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/user/2fa/setup",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "user",
+                "2fa",
+                "setup"
+              ]
+            },
+            "description": "Configurar 2FA sin sesión",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 401', function () { pm.response.to.have.status(401); });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "[POST] Configurar 2FA - 200",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/user/2fa/setup",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "user",
+                "2fa",
+                "setup"
+              ]
+            },
+            "description": "Configurar 2FA",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "type": "string",
+                  "value": "{{twoFactorToken}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', function () { pm.response.to.have.status(200); });",
+                  "const body = pm.response.json();",
+                  "pm.test('entrega secreto y QR', function () { pm.expect(body.qrCode).to.include('data:image/png'); });",
+                  "pm.collectionVariables.set('totpSecret', body.secret);"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "[POST] Activar con código mal formado - 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/user/2fa/enable",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "user",
+                "2fa",
+                "enable"
+              ]
+            },
+            "description": "Activar con código mal formado",
+            "body": {
+              "mode": "raw",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              },
+              "raw": "{ \"code\": \"abc\" }"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "type": "string",
+                  "value": "{{twoFactorToken}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 400', function () { pm.response.to.have.status(400); });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "[POST] Activar 2FA - 200",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/user/2fa/enable",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "user",
+                "2fa",
+                "enable"
+              ]
+            },
+            "description": "Activar 2FA",
+            "body": {
+              "mode": "raw",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              },
+              "raw": "{ \"code\": \"{{totpCode}}\" }"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "type": "string",
+                  "value": "{{twoFactorToken}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// TOTP (RFC 6238) con CryptoJS: genera el código igual que la app de autenticación.",
+                  "const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';",
+                  "const bits = pm.collectionVariables.get('totpSecret').split('').map(c => alphabet.indexOf(c).toString(2).padStart(5, '0')).join('');",
+                  "const keyHex = bits.match(/.{8}/g).map(b => parseInt(b, 2).toString(16).padStart(2, '0')).join('');",
+                  "const counterHex = Math.floor(Date.now() / 30000).toString(16).padStart(16, '0');",
+                  "const hash = CryptoJS.HmacSHA1(CryptoJS.enc.Hex.parse(counterHex), CryptoJS.enc.Hex.parse(keyHex)).toString();",
+                  "const offset = parseInt(hash.slice(-1), 16);",
+                  "const number = (parseInt(hash.substr(offset * 2, 8), 16) & 0x7fffffff) % 1000000;",
+                  "pm.collectionVariables.set('totpCode', String(number).padStart(6, '0'));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "[POST] Login sin código - 401",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/user/auth",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "user",
+                "auth"
+              ]
+            },
+            "description": "Login sin código",
+            "body": {
+              "mode": "raw",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              },
+              "raw": "{ \"email\": \"{{twoFactorEmail}}\", \"password\": \"{{seedPassword}}\" }"
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 401', function () { pm.response.to.have.status(401); });",
+                  "pm.test('mensaje', function () { pm.expect(pm.response.json().message).to.eql('Two factor code required'); });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "[POST] Login con código - 201",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/user/auth",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "user",
+                "auth"
+              ]
+            },
+            "description": "Login con código",
+            "body": {
+              "mode": "raw",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              },
+              "raw": "{ \"email\": \"{{twoFactorEmail}}\", \"password\": \"{{seedPassword}}\", \"twoFactorCode\": \"{{totpCode}}\" }"
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// TOTP (RFC 6238) con CryptoJS: genera el código igual que la app de autenticación.",
+                  "const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';",
+                  "const bits = pm.collectionVariables.get('totpSecret').split('').map(c => alphabet.indexOf(c).toString(2).padStart(5, '0')).join('');",
+                  "const keyHex = bits.match(/.{8}/g).map(b => parseInt(b, 2).toString(16).padStart(2, '0')).join('');",
+                  "const counterHex = Math.floor(Date.now() / 30000).toString(16).padStart(16, '0');",
+                  "const hash = CryptoJS.HmacSHA1(CryptoJS.enc.Hex.parse(counterHex), CryptoJS.enc.Hex.parse(keyHex)).toString();",
+                  "const offset = parseInt(hash.slice(-1), 16);",
+                  "const number = (parseInt(hash.substr(offset * 2, 8), 16) & 0x7fffffff) % 1000000;",
+                  "pm.collectionVariables.set('totpCode', String(number).padStart(6, '0'));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 201', function () { pm.response.to.have.status(201); });",
+                  "pm.collectionVariables.set('twoFactorToken', pm.response.json().token);"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "[POST] Desactivar 2FA - 200",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/user/2fa/disable",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "user",
+                "2fa",
+                "disable"
+              ]
+            },
+            "description": "Desactivar 2FA",
+            "body": {
+              "mode": "raw",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              },
+              "raw": "{ \"code\": \"{{totpCode}}\" }"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "type": "string",
+                  "value": "{{twoFactorToken}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// TOTP (RFC 6238) con CryptoJS: genera el código igual que la app de autenticación.",
+                  "const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';",
+                  "const bits = pm.collectionVariables.get('totpSecret').split('').map(c => alphabet.indexOf(c).toString(2).padStart(5, '0')).join('');",
+                  "const keyHex = bits.match(/.{8}/g).map(b => parseInt(b, 2).toString(16).padStart(2, '0')).join('');",
+                  "const counterHex = Math.floor(Date.now() / 30000).toString(16).padStart(16, '0');",
+                  "const hash = CryptoJS.HmacSHA1(CryptoJS.enc.Hex.parse(counterHex), CryptoJS.enc.Hex.parse(keyHex)).toString();",
+                  "const offset = parseInt(hash.slice(-1), 16);",
+                  "const number = (parseInt(hash.substr(offset * 2, 8), 16) & 0x7fffffff) % 1000000;",
+                  "pm.collectionVariables.set('totpCode', String(number).padStart(6, '0'));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "[POST] Login solo con contraseña - 201",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/user/auth",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "user",
+                "auth"
+              ]
+            },
+            "description": "Login solo con contraseña",
+            "body": {
+              "mode": "raw",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              },
+              "raw": "{ \"email\": \"{{twoFactorEmail}}\", \"password\": \"{{seedPassword}}\" }"
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 201', function () { pm.response.to.have.status(201); });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "[POST] Login del admin - 201",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/user/auth",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "user",
+                "auth"
+              ]
+            },
+            "description": "Login del admin",
+            "body": {
+              "mode": "raw",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              },
+              "raw": "{ \"email\": \"{{adminEmail}}\", \"password\": \"{{adminPassword}}\" }"
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 201', function () { pm.response.to.have.status(201); });",
+                  "pm.collectionVariables.set('adminToken', pm.response.json().token);"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "[DELETE] Desactivar la cuenta (admin) - 200",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/user/{{twoFactorUserId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "user",
+                "{{twoFactorUserId}}"
+              ]
+            },
+            "description": "Desactivar la cuenta (admin)",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "type": "string",
+                  "value": "{{adminToken}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "[PATCH] Reactivar la cuenta (admin) - 200",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/user/{{twoFactorUserId}}/activate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "user",
+                "{{twoFactorUserId}}",
+                "activate"
+              ]
+            },
+            "description": "Reactivar la cuenta (admin)",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "type": "string",
+                  "value": "{{adminToken}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('queda activa', function () { pm.expect(pm.response.json().isActive).to.eql(true); });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "[POST] Login tras reactivar - 201",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/user/auth",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "user",
+                "auth"
+              ]
+            },
+            "description": "Login tras reactivar",
+            "body": {
+              "mode": "raw",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              },
+              "raw": "{ \"email\": \"{{twoFactorEmail}}\", \"password\": \"{{seedPassword}}\" }"
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 201', function () { pm.response.to.have.status(201); });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        }
+      ]
     }
   ],
   "variable": [
@@ -4609,6 +5288,42 @@
       "type": "string",
       "value": "",
       "description": "Fin de la fecha pasada."
+    },
+    {
+      "key": "twoFactorEmail",
+      "type": "string",
+      "value": "",
+      "description": "Usuario temporal de la carpeta 2FA."
+    },
+    {
+      "key": "twoFactorToken",
+      "type": "string",
+      "value": "",
+      "description": "JWT del usuario 2FA."
+    },
+    {
+      "key": "twoFactorUserId",
+      "type": "string",
+      "value": "",
+      "description": "UUID del usuario 2FA."
+    },
+    {
+      "key": "totpSecret",
+      "type": "string",
+      "value": "",
+      "description": "Secreto TOTP de setup."
+    },
+    {
+      "key": "totpCode",
+      "type": "string",
+      "value": "",
+      "description": "Código de 6 dígitos calculado."
+    },
+    {
+      "key": "adminToken",
+      "type": "string",
+      "value": "",
+      "description": "JWT del admin."
     }
   ],
   "event": [
@@ -4618,8 +5333,8 @@
         "type": "text/javascript",
         "exec": [
           "const hour = 3600 * 1000;",
-          "const start = new Date(Date.now() + 48 * hour);",
-          "const later = new Date(Date.now() + 80 * hour);",
+          "const start = new Date(Date.now() + 30 * 24 * hour);",
+          "const later = new Date(Date.now() + 33 * 24 * hour);",
           "pm.collectionVariables.set('startAt', start.toISOString());",
           "pm.collectionVariables.set('endAt', new Date(start.getTime() + hour).toISOString());",
           "pm.collectionVariables.set('startAtLater', later.toISOString());",
