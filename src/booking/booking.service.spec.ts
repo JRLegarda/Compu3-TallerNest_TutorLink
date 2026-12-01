@@ -180,6 +180,7 @@ describe('BookingService', () => {
       const result = await service.findMine(student, {} as any);
 
       expect(result).toHaveLength(1);
+      expect(qb.leftJoinAndSelect).toHaveBeenCalledWith('booking.review', 'review');
       expect(qb.where).toHaveBeenCalledWith('student.id = :userId OR tutorUser.id = :userId', {
         userId: student.id,
       });

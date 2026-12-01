@@ -102,6 +102,7 @@ export class BookingService {
       .leftJoinAndSelect('tutorProfile.user', 'tutorUser')
       .leftJoinAndSelect('tutorProfile.subjects', 'tutorSubjects')
       .leftJoinAndSelect('booking.subject', 'subject')
+      .leftJoinAndSelect('booking.review', 'review')
       .where('student.id = :userId OR tutorUser.id = :userId', { userId: user.id });
 
     if (status) {
