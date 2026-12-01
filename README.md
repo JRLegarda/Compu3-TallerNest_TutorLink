@@ -278,7 +278,7 @@ Credenciales (contraseña `Secreta123`): estudiantes `ana@example.com`, `luis@ex
 ### `UserModule` (`src/user/`)
 
 - `user.controller.ts`: `POST signup` (pública, `Register` → `AuthResponse` 201/400/409), `POST auth` (pública, `Login` → `AuthResponse` 201/400/401), `GET me` (`@Auth()`, retorna `request.user` sin query), `POST logout` (`@Auth()`), `GET /` (`@Auth(ADMIN)` + `PaginationDto`), `GET :id` (`@Auth(ADMIN)` + `ParseUUIDPipe`), `PATCH :id/roles` (`@Auth(ADMIN)`, body `UpdateRoles`), `DELETE :id` (`@Auth(ADMIN)`, desactiva).
-- `user.service.ts`: `create/login/logout/encryptPassword/findAll/findOne/updateRoles/deactivate` + privados `authResponse/getJwtToken/handleException` (ver 6.1).
+- `user.service.ts`: `create/login/logout/encryptPassword/findAll/findOne/updateRoles/activate/deactivate` + privados `authResponse/getJwtToken/handleException` (ver 6.1).
 - DTOs: `Register` (`email @IsEmail`, `password @MinLength(8) @MaxLength(16)`), `Login` (igual), `AuthResponse` (salida con `token`), `UpdateRoles` (`@IsArray @ArrayNotEmpty @ArrayUnique @IsEnum(each)`).
 - `entities/user.entity.ts`: `id` UUID, `email unique text`, `password select:false`, `fullName`, `isActive default true`, `tokenVersion default 0 select:false`, `roles text[] default [STUDENT]`, hook de email.
 - Seguridad: `enums/user-role.enum.ts`, `interfaces/jwt.interface.ts {id,email,tokenVersion}`, `decorators/role-protected.decorator.ts` (solo `SetMetadata`), `decorators/auth.decorator.ts` (compone `RoleProtected + UseGuards(AuthGuard(), UserRoleGuard) + ApiBearerAuth`; orden crítico), `decorators/get-user.decorator.ts` (`createParamDecorator`), `strategies/jwt.strategy.ts` (lee `JWT_SECRET` fail-fast, `fromAuthHeaderAsBearerToken`, `validate` con 3 chequeos), `guards/user-role.guard.ts` (`getAllAndOverride`, OR de roles).
@@ -317,6 +317,7 @@ Prefijo global `/tutorlink`. Públicas: `POST /user/signup`, `POST /user/auth`, 
 | GET | `/tutorlink/user?limit&skip` | Lista | `PaginationDto` | ADMIN | `User[]` | 200/400/401/403 |
 | GET | `/tutorlink/user/:id` | Ver usuario | `id` UUID | ADMIN | `User` | 200/400/401/403/404 |
 | PATCH | `/tutorlink/user/:id/roles` | Cambia roles | `id` + `{roles:[...]}` | ADMIN | `User` | 200/400/401/403/404 |
+| PATCH | `/tutorlink/user/:id/activate` | Reactiva una cuenta | `id` UUID | ADMIN | `User` | 200/401/403/404 |
 | DELETE | `/tutorlink/user/:id` | Desactiva (lógico) | `id` UUID | ADMIN | `{message}` | 200/400/401/403/404 |
 | POST | `/tutorlink/subject` | Crea materia | `{name, university, semester}` | ADMIN | `Subject` | 201/400/401/403/409 |
 | GET | `/tutorlink/subject?university&semester&search&limit&skip` | Lista con filtros | query | Auth | `Subject[]` | 200/400/401 |
@@ -419,7 +420,7 @@ Swagger declara estos códigos por endpoint con `@Api*Response`.
 
 Ejecutadas localmente el 13/10/2026 (comando `npm run test:cov`):
 
-- **Unitarias (Vitest, sin DB):** `Test Files 15 passed (15)`, `Tests 92 passed (92)`. Cobertura v8: `Statements 85.65 %`, `Branches 88.37 %`, `Functions 83.01 %`, `Lines 86.11 %`. Umbral exigido en `vitest.config.ts:17-22`: 80 % en los cuatro → **pasa**. Lo no cubierto son mayoritariamente DTOs/entidades/interfaces (decoradores sin lógica) y `data-source.ts`/`get-user.decorator.ts`, no lógica de negocio (`user.service`, `booking.service`, `tutor.service`, `review.service`, `subject.service` y todos los controllers al 97–100 %).
+- **Unitarias (Vitest, sin DB):** `Test Files 15 passed (15)`, `Tests 93 passed (93)`. Cobertura v8: `Statements 85.77 %`, `Branches 88.37 %`, `Functions 83.33 %`, `Lines 86.23 %`. Umbral exigido en `vitest.config.ts:17-22`: 80 % en los cuatro → **pasa**. Lo no cubierto son mayoritariamente DTOs/entidades/interfaces (decoradores sin lógica) y `data-source.ts`/`get-user.decorator.ts`, no lógica de negocio (`user.service`, `booking.service`, `tutor.service`, `review.service`, `subject.service` y todos los controllers al 97–100 %).
 - **Integración (Supertest + Postgres, `vitest.config.e2e.ts`):** 4 archivos (`app`, `user-subject`, `tutor-booking`, `marketplace-rules`). Requieren DB y `RUN_E2E=true` (`RUN_E2E=true npm run test:e2e`); se saltan solas sin esa variable. Cubren seed, usuarios, materias, tutores, reservas, reglas de horario/rechazos por rol y reseña solo en `COMPLETED` propia. Se ejecutaron con PostgreSQL y migraciones: 38 pruebas pasan.
 - **CI (`.github/workflows/tests.yml`):** job `unit` (`npm ci` → `build` → `lint` → `test:cov`, sube `coverage/`), job `e2e` (Postgres 14.3 de servicio, `npm run m:run` y `DB_SYNCHRONIZE=false`), job `deploy` (hook de Render solo en push a `main` si ambos pasan).
 

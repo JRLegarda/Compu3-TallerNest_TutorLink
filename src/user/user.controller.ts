@@ -87,6 +87,16 @@ export class UserController {
     return this.userService.updateRoles(id, updateRoles, admin);
   }
 
+  @Patch(':id/activate')
+  @Auth(UserRole.ADMIN)
+  @ApiOperation({ summary: 'Reactivate a user', description: 'Requires the admin role. Enables login again for a previously deactivated account' })
+  @ApiParam({ name: 'id', description: 'User id (UUID)', format: 'uuid' })
+  @ApiOkResponse({ description: 'User was activated', type: User })
+  @ApiNotFoundResponse({ description: 'User not found' })
+  activate(@Param('id', ParseUUIDPipe) id: string) {
+    return this.userService.activate(id);
+  }
+
   @Delete(':id')
   @Auth(UserRole.ADMIN)
   @ApiOperation({ summary: 'Deactivate a user', description: 'Requires the admin role. Deactivates the account instead of deleting it' })

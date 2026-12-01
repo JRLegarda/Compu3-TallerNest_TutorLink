@@ -106,6 +106,12 @@ export class UserService {
     return this.findOne(id);
   }
 
+  async activate(id: string) {
+    await this.findOne(id);
+    await this.userRepository.update(id, { isActive: true });
+    return this.findOne(id);
+  }
+
   async deactivate(id: string, currentUser: User) {
     if (id === currentUser.id) {
       throw new BadRequestException('You cannot deactivate yourself');

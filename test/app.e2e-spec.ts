@@ -24,7 +24,6 @@ describe.skipIf(!enabled)('App (e2e)', () => {
         whitelist: true,
         forbidNonWhitelisted: true,
         transform: true,
-        transformOptions: { enableImplicitConversion: true },
       }),
     );
     const config = new DocumentBuilder().setTitle('TutorLink API').setVersion('1.0').addBearerAuth().build();
