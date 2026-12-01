@@ -6,6 +6,8 @@ import { SeedService } from './seed.service.js';
 import { User } from '../user/entities/user.entity.js';
 import { Subject } from '../subject/entities/subject.entity.js';
 import { TutorProfile } from '../tutor/entities/tutor-profile.entity.js';
+import { Booking } from '../booking/entities/booking.entity.js';
+import { Review } from '../review/entities/review.entity.js';
 import { UserService } from '../user/user.service.js';
 
 describe('SeedService', () => {
@@ -14,6 +16,8 @@ describe('SeedService', () => {
   let userRepo: any;
   let subjectRepo: any;
   let tutorRepo: any;
+  let bookingRepo: any;
+  let reviewRepo: any;
 
   const originalEnv = { ...process.env };
 
@@ -23,6 +27,8 @@ describe('SeedService', () => {
     userRepo = { create: vi.fn((x) => x), save: vi.fn((x) => Promise.resolve(x)) };
     subjectRepo = { create: vi.fn((x) => x), save: vi.fn((x) => Promise.resolve(x)) };
     tutorRepo = { create: vi.fn((x) => x), save: vi.fn((x) => Promise.resolve(x)) };
+    bookingRepo = { create: vi.fn((x) => x), save: vi.fn((x) => Promise.resolve(x)) };
+    reviewRepo = { create: vi.fn((x) => x), save: vi.fn((x) => Promise.resolve(x)) };
     const userService = { encryptPassword: vi.fn(() => 'hashed') };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -33,6 +39,8 @@ describe('SeedService', () => {
         { provide: getRepositoryToken(User), useValue: userRepo },
         { provide: getRepositoryToken(Subject), useValue: subjectRepo },
         { provide: getRepositoryToken(TutorProfile), useValue: tutorRepo },
+        { provide: getRepositoryToken(Booking), useValue: bookingRepo },
+        { provide: getRepositoryToken(Review), useValue: reviewRepo },
       ],
     }).compile();
 
@@ -84,10 +92,15 @@ describe('SeedService', () => {
     // assert
     expect(result.message).toBe('SEED EXECUTED');
     expect(result.admin).toBe('admin@tutorlink.com');
-    expect(result.subjects).toBe(4);
-    expect(result.students).toBe(2);
-    expect(result.tutors).toBe(2);
+    expect(result.subjects).toBe(19);
+    expect(result.students).toBe(9);
+    expect(result.tutors).toBe(7);
+    expect(result.tutorProfiles).toBe(6);
+    expect(result.bookings).toBe(29);
+    expect(result.reviews).toBe(14);
     expect(userRepo.save).toHaveBeenCalled();
     expect(tutorRepo.save).toHaveBeenCalled();
+    expect(bookingRepo.save).toHaveBeenCalled();
+    expect(reviewRepo.save).toHaveBeenCalled();
   });
 });
