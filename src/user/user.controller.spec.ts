@@ -13,6 +13,7 @@ describe('UserController', () => {
     findAll: ReturnType<typeof vi.fn>;
     findOne: ReturnType<typeof vi.fn>;
     updateRoles: ReturnType<typeof vi.fn>;
+    activate: ReturnType<typeof vi.fn>;
     deactivate: ReturnType<typeof vi.fn>;
   };
 
@@ -27,6 +28,7 @@ describe('UserController', () => {
       findAll: vi.fn().mockResolvedValue([user]),
       findOne: vi.fn().mockResolvedValue(user),
       updateRoles: vi.fn().mockResolvedValue(user),
+      activate: vi.fn().mockResolvedValue({ ...user, isActive: true }),
       deactivate: vi.fn().mockResolvedValue({ message: 'ok' }),
     };
     controller = new UserController(service as unknown as UserService);
@@ -56,11 +58,13 @@ describe('UserController', () => {
     await controller.findAll(pagination);
     await controller.findOne('user-1');
     await controller.updateRoles('user-1', roles, admin);
+    await controller.activate('user-1');
     await controller.remove('user-1', admin);
 
     expect(service.findAll).toHaveBeenCalledWith(pagination);
     expect(service.findOne).toHaveBeenCalledWith('user-1');
     expect(service.updateRoles).toHaveBeenCalledWith('user-1', roles, admin);
+    expect(service.activate).toHaveBeenCalledWith('user-1');
     expect(service.deactivate).toHaveBeenCalledWith('user-1', admin);
   });
 });

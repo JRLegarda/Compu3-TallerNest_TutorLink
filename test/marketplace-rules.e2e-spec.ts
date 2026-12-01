@@ -40,7 +40,6 @@ describe.skipIf(!enabled)('Marketplace rules (e2e)', () => {
         whitelist: true,
         forbidNonWhitelisted: true,
         transform: true,
-        transformOptions: { enableImplicitConversion: true },
       }),
     );
     await app.init();
@@ -113,6 +112,16 @@ describe.skipIf(!enabled)('Marketplace rules (e2e)', () => {
       .set('Authorization', `Bearer ${anaToken}`)
       .expect(200);
     expect(tooCheap.body).toHaveLength(0);
+
+    const pending = await request(app.getHttpServer())
+      .get('/tutorlink/tutor?verified=false&limit=200')
+      .set('Authorization', `Bearer ${anaToken}`)
+      .expect(200);
+    expect(pending.body).toHaveLength(1);
+    expect(pending.body[0]).toMatchObject({
+      user: { email: 'tutor5@example.com' },
+      isVerified: false,
+    });
   });
 
   it('rejects bookings that are not a real future session', async () => {
