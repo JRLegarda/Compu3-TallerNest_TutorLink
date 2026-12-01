@@ -198,6 +198,15 @@ describe('UserService', () => {
     );
   });
 
+  it('reactivates a user and returns the updated account', async () => {
+    const inactive = { ...activeUser, isActive: false };
+    const activated = { ...activeUser, isActive: true };
+    userRepo.findOneBy.mockResolvedValueOnce(inactive).mockResolvedValueOnce(activated);
+
+    await expect(service.activate('user-1')).resolves.toEqual(activated);
+    expect(userRepo.update).toHaveBeenCalledWith('user-1', { isActive: true });
+  });
+
   it('deactivates another user and invalidates their tokens', async () => {
     userRepo.findOneBy.mockResolvedValue(activeUser);
     const admin = { ...activeUser, id: 'admin-1', roles: [UserRole.ADMIN] } as User;

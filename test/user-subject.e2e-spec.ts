@@ -35,7 +35,6 @@ describe.skipIf(!enabled)('User + Subject (e2e)', () => {
         whitelist: true,
         forbidNonWhitelisted: true,
         transform: true,
-        transformOptions: { enableImplicitConversion: true },
       }),
     );
     await app.init();
@@ -157,6 +156,17 @@ describe.skipIf(!enabled)('User + Subject (e2e)', () => {
       .post('/tutorlink/user/auth')
       .send({ email, password })
       .expect(401);
+
+    const activated = await request(app.getHttpServer())
+      .patch(`/tutorlink/user/${userId}/activate`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(200);
+    expect(activated.body.isActive).toBe(true);
+
+    await request(app.getHttpServer())
+      .post('/tutorlink/user/auth')
+      .send({ email, password })
+      .expect(201);
   });
 
   it('admin creates a subject and duplicates fail', async () => {
