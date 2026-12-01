@@ -12,6 +12,7 @@ import { Repository } from 'typeorm';
 import { Booking } from './entities/booking.entity.js';
 import { TutorProfile } from '../tutor/entities/tutor-profile.entity.js';
 import { Subject } from '../subject/entities/subject.entity.js';
+import { Review } from '../review/entities/review.entity.js';
 import { User } from '../user/entities/user.entity.js';
 import { CreateBooking } from './dto/create-booking.js';
 import { FilterBooking } from './dto/filter-booking.dto.js';
@@ -102,7 +103,7 @@ export class BookingService {
       .leftJoinAndSelect('tutorProfile.user', 'tutorUser')
       .leftJoinAndSelect('tutorProfile.subjects', 'tutorSubjects')
       .leftJoinAndSelect('booking.subject', 'subject')
-      .leftJoinAndSelect('booking.review', 'review')
+      .leftJoinAndMapOne('booking.review', Review, 'review', 'review."bookingId" = booking.id')
       .where('student.id = :userId OR tutorUser.id = :userId', { userId: user.id });
 
     if (status) {

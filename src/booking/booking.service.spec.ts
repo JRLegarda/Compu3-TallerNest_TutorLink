@@ -20,6 +20,7 @@ import { BookingStatus } from './enums/booking-status.enum.js';
 function queryBuilderMock(result: any) {
   const qb: any = {};
   qb.leftJoinAndSelect = vi.fn().mockReturnValue(qb);
+  qb.leftJoinAndMapOne = vi.fn().mockReturnValue(qb);
   qb.innerJoin = vi.fn().mockReturnValue(qb);
   qb.where = vi.fn().mockReturnValue(qb);
   qb.andWhere = vi.fn().mockReturnValue(qb);
@@ -180,7 +181,12 @@ describe('BookingService', () => {
       const result = await service.findMine(student, {} as any);
 
       expect(result).toHaveLength(1);
-      expect(qb.leftJoinAndSelect).toHaveBeenCalledWith('booking.review', 'review');
+      expect(qb.leftJoinAndMapOne).toHaveBeenCalledWith(
+        'booking.review',
+        expect.anything(),
+        'review',
+        'review."bookingId" = booking.id',
+      );
       expect(qb.where).toHaveBeenCalledWith('student.id = :userId OR tutorUser.id = :userId', {
         userId: student.id,
       });
