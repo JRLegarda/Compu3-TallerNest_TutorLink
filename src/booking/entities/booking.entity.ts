@@ -1,8 +1,9 @@
-import { Column, Entity, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
+import { Column, Entity, ManyToOne, OneToOne, PrimaryGeneratedColumn } from 'typeorm';
 import { ApiProperty } from '@nestjs/swagger';
 import { User } from '../../user/entities/user.entity.js';
 import { TutorProfile } from '../../tutor/entities/tutor-profile.entity.js';
 import { Subject } from '../../subject/entities/subject.entity.js';
+import { Review } from '../../review/entities/review.entity.js';
 import { BookingStatus } from '../enums/booking-status.enum.js';
 
 @Entity('booking')
@@ -33,4 +34,7 @@ export class Booking {
   @ApiProperty({ example: BookingStatus.PENDING, description: 'Booking status', enum: BookingStatus })
   @Column({ type: 'enum', enum: BookingStatus, default: BookingStatus.PENDING })
   status: BookingStatus;
+
+  @OneToOne(() => Review, (review) => review.booking)
+  review?: Review;
 }
