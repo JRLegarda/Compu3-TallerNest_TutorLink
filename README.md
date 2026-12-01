@@ -96,9 +96,25 @@ Si la reserva no está `COMPLETED`, responde 400. Si no es del estudiante, 403. 
 
 ### Seed
 
-`GET /tutorlink/seed?key=SEED_KEY`. Borra en orden `review`, `booking`, `tutor_profile_subjects`, `tutor_profile`, `subject` y `user`, y carga el admin (de `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_FULL_NAME`), 4 materias, 2 tutores verificados y 2 estudiantes. Sin la clave correcta responde 401. Las contraseñas se hashean con `UserService.encryptPassword`, el mismo método del registro. La respuesta es `{ "message": "SEED EXECUTED", "admin", "subjects", "students", "tutors" }`.
+`GET /tutorlink/seed?key=SEED_KEY`. Borra en orden `review`, `booking`, `tutor_profile_subjects`, `tutor_profile`, `subject` y `user`, y carga datos de demostración para recorrer todas las pantallas:
 
-Credenciales de prueba (todas con `Secreta123`, salvo el admin): `tutor1@example.com`, `tutor2@example.com`, `ana@example.com`, `luis@example.com`.
+- 19 materias de ICESI, Javeriana, Andes y Univalle.
+- 9 estudiantes, incluido uno inactivo y uno sin reservas.
+- 7 usuarios con rol tutor: 6 perfiles (uno pendiente de verificación) y uno sin perfil para probar el estado de onboarding.
+- 29 reservas en todos los estados (`PENDING`, `CONFIRMED`, `COMPLETED`, `CANCELLED`), pasadas y futuras.
+- 14 reseñas con calificaciones variadas y algunas reservas completadas sin reseña para probar el flujo de calificación.
+
+Sin la clave correcta responde 401. Las contraseñas se hashean con `UserService.encryptPassword`, el mismo método del registro. La respuesta incluye `subjects`, `students`, `tutors`, `tutorProfiles`, `bookings` y `reviews`.
+
+Credenciales de demostración (contraseña `Secreta123`):
+
+| Rol | Correos |
+|---|---|
+| Estudiante | `ana@example.com`, `luis@example.com`, `sofia@example.com`, `mateo@example.com`, `isabella@example.com`, `santiago@example.com`, `valeria@example.com`, `andrea@example.com` |
+| Estudiante inactivo | `daniel@example.com` |
+| Tutor | `tutor1@example.com` a `tutor6@example.com` |
+| Tutor sin perfil | `tutor7@example.com` |
+| Admin | el configurado en `ADMIN_EMAIL` y `ADMIN_PASSWORD` |
 
 ### Swagger
 
@@ -112,9 +128,9 @@ Colección en `postman/TutorLink.postman_collection.json`, con variables `baseUr
 
 ### Pruebas
 
-Hay pruebas unitarias (Vitest, sin base de datos) de usuarios, materias, tutores, reservas, reseñas y seed, y pruebas de integración (Supertest, con base de datos). Un workflow de GitHub Actions (`.github/workflows/tests.yml`) corre en cada push y en cada pull request a `main`. El job `unit` instala, compila, pasa el linter y corre las unitarias con cobertura. El job `e2e` levanta PostgreSQL 14.3 y corre `npm run test:e2e` con `RUN_E2E=true`. Si ambos pasan en un push a `main`, otro job avisa a Render para que vuelva a desplegar.
+Hay pruebas unitarias (Vitest, sin base de datos) de usuarios, materias, tutores, reservas, reseñas y seed, y pruebas de integración (Supertest, con base de datos). Un workflow de GitHub Actions (`.github/workflows/tests.yml`) corre en cada push y en cada pull request a `main`. El job `unit` instala, compila, pasa el linter y corre las unitarias con cobertura. El job `e2e` levanta PostgreSQL 14.3, aplica las migraciones con `npm run m:run` y corre `npm run test:e2e` con `RUN_E2E=true`. Si ambos pasan en un push a `main`, otro job avisa a Render para que vuelva a desplegar.
 
-`npm run test:cov` exige al menos 80 % de líneas, funciones, branches y statements. La medición actual queda por encima: líneas 94,8 %, statements 94,13 %, funciones 84,61 % y branches 90,32 % (92 pruebas unitarias, 15 archivos). Las de integración son 38, en cuatro archivos.
+`npm run test:cov` exige al menos 80 % de líneas, funciones, branches y statements. La medición actual queda por encima: líneas 86,11 %, statements 85,65 %, funciones 83,01 % y branches 88,37 % (92 pruebas unitarias, 15 archivos). Las de integración son 38, en cuatro archivos.
 
 | Qué | Cómo se corre |
 |---|---|
@@ -138,6 +154,8 @@ DB_PORT=5432
 DB_NAME=tutorlink
 DB_USERNAME=postgres
 DB_PASSWORD=tu_password
+DB_SYNCHRONIZE=false
+DB_MIGRATIONS_RUN=true
 JWT_SECRET=un_secreto_sin_signo_pesos
 JWT_EXPIRES_IN=1h
 ADMIN_EMAIL=admin@tutorlink.com
@@ -151,16 +169,25 @@ SEED_KEY=una_clave_para_el_seed
 ```bash
 npm install
 docker compose up -d db
+npm run m:run
 npm run start:dev
 ```
 
 La API queda en `http://localhost:9000/tutorlink`. `start:dev` recompila al guardar.
 
+Las migraciones están en `src/migrations/`. Para una base nueva:
+
+```bash
+npm run m:run    # aplica las migraciones
+npm run m:show   # muestra el estado
+npm run m:rev    # revierte la última
+```
+
 `docker compose up -d` (sin `db`) también intenta construir la API dentro de Docker. El `package-lock.json` está sincronizado con `package.json` (incluye un `overrides` que fija un solo TypeScript para todo el árbol, sin eso `npm ci` falla). Para desarrollar, Nest se corre en la máquina y Docker solo presta PostgreSQL.
 
 PostgreSQL aplica `DB_PASSWORD` únicamente la primera vez que crea el volumen `pgdata`. Si el contenedor ya tenía datos y la contraseña del `.env` cambió, el login a la base sigue fallando. En ese caso hay que recrear el volumen o cambiar la contraseña del usuario dentro del contenedor.
 
-`synchronize: true` en `app.module.ts` crea y altera tablas al arrancar. Sirve en desarrollo. No se deja así en producción.
+`DB_SYNCHRONIZE=false` está desactivado para todos los entornos. El esquema se crea y actualiza únicamente con `npm run m:run` o con `DB_MIGRATIONS_RUN=true` al arrancar la app en producción. `DB_MIGRATIONS_RUN=false` evita que la app cargue migraciones al iniciar; en ese caso hay que ejecutar `npm run m:run` antes.
 
 ### 3. Swagger
 

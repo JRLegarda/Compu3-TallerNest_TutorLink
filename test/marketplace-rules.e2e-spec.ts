@@ -64,7 +64,7 @@ describe.skipIf(!enabled)('Marketplace rules (e2e)', () => {
     const seed = await request(app.getHttpServer())
       .get(`/tutorlink/seed?key=${seedKey}`)
       .expect(200);
-    expect(seed.body).toMatchObject({ message: 'SEED EXECUTED', subjects: 4, students: 2, tutors: 2 });
+    expect(seed.body).toMatchObject({ message: 'SEED EXECUTED', subjects: 19, students: 9, tutors: 7 });
 
     anaToken = await login('ana@example.com');
     luisToken = await login('luis@example.com');
@@ -248,9 +248,12 @@ describe.skipIf(!enabled)('Marketplace rules (e2e)', () => {
       .set('Authorization', `Bearer ${luisToken}`)
       .expect(200);
 
-    expect(list.body.count).toBe(1);
-    expect(list.body.average).toBe(5);
-    expect(list.body.reviews[0].comment).toContain('ICESI');
+    expect(list.body.count).toBeGreaterThanOrEqual(1);
+    expect(list.body.average).toBeGreaterThanOrEqual(1);
+    expect(list.body.average).toBeLessThanOrEqual(5);
+    expect(
+      list.body.reviews.some((review: { comment: string }) => review.comment.includes('ICESI')),
+    ).toBe(true);
   });
 
   it('cancels a later session and refuses to cancel one that already finished', async () => {
