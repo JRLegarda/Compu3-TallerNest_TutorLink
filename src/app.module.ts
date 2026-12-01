@@ -21,7 +21,7 @@ import { SeedModule } from './seed/seed.module.js';
       autoLoadEntities: true,
       synchronize: process.env.DB_SYNCHRONIZE === 'true', // Solo en desarrollo, no usar en producción
       migrationsRun: process.env.DB_MIGRATIONS_RUN === 'true',
-      migrations: [__dirname + '/migrations/*{.ts,.js}'],
+      migrations: [import.meta.dirname + '/migrations/*.js'],
 
     }),
     UserModule,
