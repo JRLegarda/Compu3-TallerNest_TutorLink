@@ -254,6 +254,16 @@ describe.skipIf(!enabled)('Marketplace rules (e2e)', () => {
     expect(
       list.body.reviews.some((review: { comment: string }) => review.comment.includes('ICESI')),
     ).toBe(true);
+
+    const mine = await request(app.getHttpServer())
+      .get('/tutorlink/booking/mine?limit=200&skip=0')
+      .set('Authorization', `Bearer ${anaToken}`)
+      .expect(200);
+    const reviewedBooking = mine.body.find((item: { id: string }) => item.id === bookingId);
+    const createdReview = list.body.reviews.find((item: { comment: string }) =>
+      item.comment.includes('ICESI'),
+    );
+    expect(reviewedBooking.review).toMatchObject({ id: createdReview.id });
   });
 
   it('cancels a later session and refuses to cancel one that already finished', async () => {
